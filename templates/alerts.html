@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% block title %}Alerts — MediShield{% endblock %}
+{% block page_title %}Security Alerts{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header" style="justify-content:space-between">
+    <span><i class="fas fa-triangle-exclamation" style="color:var(--amber)"></i> Active &amp; Resolved Alerts</span>
+    <span style="font-family:var(--mono); font-size:.72rem; color:var(--text3)">{{ alerts|length }} total</span>
+  </div>
+  <div class="table-scroll">
+    <table class="dlp-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>User</th>
+          <th>Alert Type</th>
+          <th>Severity</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in alerts %}
+        <tr>
+          <td style="font-family:var(--mono); font-size:.72rem; white-space:nowrap; color:var(--text3)">
+            {{ alert.timestamp.strftime('%d/%m/%Y %H:%M') if alert.timestamp else '—' }}
+          </td>
+          <td><code>{{ alert.username or '—' }}</code></td>
+          <td>
+            <span style="font-size:.78rem; color:var(--text)">
+              {{ alert.alert_type.replace('_',' ') if alert.alert_type else '—' }}
+            </span>
+          </td>
+          <td>
+            {% set sev = alert.severity|lower if alert.severity else 'low' %}
+            <span class="badge sev-{{ sev }}" style="font-size:.68rem; padding:3px 8px; border-radius:4px; font-family:var(--mono)">
+              {{ alert.severity|upper if alert.severity else 'LOW' }}
+            </span>
+          </td>
+          <td style="font-size:.78rem; color:var(--text2); max-width:280px">
+            {{ alert.description | truncate(70, True, '…') if alert.description else '—' }}
+          </td>
+          <td>
+            {% if alert.is_resolved %}
+            <div style="color:var(--green); font-size:.75rem; font-weight:600">
+              <i class="fas fa-check-circle me-1"></i>Resolved
+            </div>
+            {% if alert.resolved_by %}
+            <div style="color:var(--text3); font-size:.68rem; font-family:var(--mono)">by {{ alert.resolved_by }}</div>
+            {% endif %}
+            {% else %}
+            <span style="color:var(--red); font-size:.75rem; font-weight:700">
+              <i class="fas fa-circle-dot me-1"></i>Open
+            </span>
+            {% endif %}
+          </td>
+          <td>
+            {% if not alert.is_resolved %}
+            <form method="POST" action="{{ url_for('admin.resolve_alert', alert_id=alert.alert_id) }}" style="display:inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn-cyan" style="font-size:.72rem; padding:5px 12px; white-space:nowrap">
+                <i class="fas fa-check me-1"></i>Resolve
+              </button>
+            </form>
+            {% else %}
+            <span style="color:var(--text3); font-size:.72rem">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center; color:var(--text3); padding:48px">
+            <i class="fas fa-shield-halved me-2" style="color:var(--green)"></i>
+            No security alerts — system is clean
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

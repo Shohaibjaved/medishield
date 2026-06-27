@@ -1,0 +1,164 @@
+{% extends 'base.html' %}
+{% block title %}Policies - MediShield{% endblock %}
+{% block page_title %}DLP Policies{% endblock %}
+
+{% block head %}
+<style>
+  .filter-btn {
+    padding: 5px 14px; border-radius: 20px; font-size: .72rem;
+    font-family: var(--mono); cursor: pointer; transition: all .12s;
+    border: 1px solid var(--border); background: transparent; color: var(--text2);
+  }
+  .filter-btn.active, .filter-btn:hover { border-color: var(--cyan); color: var(--cyan); background: rgba(6,182,212,.06); }
+  .filter-btn.hs { border-color: #ef4444; color: #f87171; background: rgba(239,68,68,.06); }
+  .filter-btn.s  { border-color: #f59e0b; color: #fcd34d; background: rgba(245,158,11,.06); }
+  .filter-btn.p  { border-color: #22c55e; color: #4ade80; background: rgba(34,197,94,.06); }
+
+  .sens-hs { background:rgba(239,68,68,.12); color:#f87171; border:1px solid rgba(239,68,68,.2); padding:2px 8px; border-radius:4px; font-size:.68rem; font-family:var(--mono) }
+  .sens-s  { background:rgba(245,158,11,.12); color:#fcd34d; border:1px solid rgba(245,158,11,.2); padding:2px 8px; border-radius:4px; font-size:.68rem; font-family:var(--mono) }
+  .sens-p  { background:rgba(34,197,94,.12); color:#4ade80; border:1px solid rgba(34,197,94,.2); padding:2px 8px; border-radius:4px; font-size:.68rem; font-family:var(--mono) }
+
+  .role-chip {
+    display:inline-block; padding:2px 6px; margin:2px;
+    background:rgba(6,182,212,.08); color:var(--cyan);
+    border:1px solid rgba(6,182,212,.2); border-radius:4px;
+    font-size:.63rem; font-family:var(--mono);
+  }
+  .mask-chip {
+    display:inline-block; padding:2px 6px;
+    background:rgba(168,85,247,.08); color:#c4b5fd;
+    border:1px solid rgba(168,85,247,.2); border-radius:4px;
+    font-size:.68rem; font-family:var(--mono);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px">
+  <div class="stat-card stat-cyan">
+    <div class="stat-number">{{ policies|length }}</div>
+    <div class="stat-label">Total Rules</div>
+    <i class="fas fa-shield-halved stat-icon"></i>
+  </div>
+  <div class="stat-card stat-red">
+    <div class="stat-number">{{ policies | selectattr('sensitivity_level','equalto','HIGHLY_SENSITIVE') | list | length }}</div>
+    <div class="stat-label">Highly Sensitive</div>
+    <i class="fas fa-radiation stat-icon" style="color:var(--red)"></i>
+  </div>
+  <div class="stat-card stat-amber">
+    <div class="stat-number">{{ policies | selectattr('sensitivity_level','equalto','SENSITIVE') | list | length }}</div>
+    <div class="stat-label">Sensitive</div>
+    <i class="fas fa-triangle-exclamation stat-icon" style="color:var(--amber)"></i>
+  </div>
+  <div class="stat-card stat-green">
+    <div class="stat-number">{{ policies | selectattr('sensitivity_level','equalto','PUBLIC') | list | length }}</div>
+    <div class="stat-label">Public</div>
+    <i class="fas fa-unlock stat-icon" style="color:var(--green)"></i>
+  </div>
+</div>
+
+{% set tables = policies | map(attribute='table_name') | list | unique %}
+<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:16px">
+  <span style="font-size:.68rem; color:var(--text3); text-transform:uppercase; letter-spacing:.8px; font-weight:700">Filter:</span>
+  <button class="filter-btn active" onclick="filterTable('all', this)">All</button>
+  <button class="filter-btn hs" onclick="filterTable('HIGHLY_SENSITIVE', this)">Highly Sensitive</button>
+  <button class="filter-btn s" onclick="filterTable('SENSITIVE', this)">Sensitive</button>
+  <button class="filter-btn p" onclick="filterTable('PUBLIC', this)">Public</button>
+  {% for tbl in tables %}
+  <button class="filter-btn" onclick="filterTable('tbl-{{ tbl }}', this)">{{ tbl }}</button>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <i class="fas fa-table-list"></i> Policy Rules
+  </div>
+  <div class="table-scroll">
+    <table class="dlp-table" id="policyTable">
+      <thead>
+        <tr>
+          <th>Table</th>
+          <th>Column</th>
+          <th>Sensitivity</th>
+          <th>Allowed Roles</th>
+          <th>Masked For</th>
+          <th>Mask Pattern</th>
+          {% if current_user.role == 'super_admin' %}<th>Action</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in policies %}
+        <tr data-sens="{{ p.sensitivity_level }}" data-table="tbl-{{ p.table_name }}">
+          <td>
+            {% if current_user.role == 'super_admin' %}
+            <form id="policy-{{ p.policy_id }}" method="POST" action="{{ url_for('admin.update_policy', policy_id=p.policy_id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            </form>
+            {% endif %}
+            <code style="color:var(--cyan); font-size:.78rem">{{ p.table_name }}</code>
+          </td>
+          <td><code style="color:var(--text); font-size:.78rem">{{ p.column_name }}</code></td>
+          <td>
+            {% if current_user.role == 'super_admin' %}
+            <select name="sensitivity_level" form="policy-{{ p.policy_id }}" class="input-dark" style="min-width:150px; font-size:.72rem; padding:5px 8px">
+              <option value="PUBLIC" {% if p.sensitivity_level == 'PUBLIC' %}selected{% endif %}>PUBLIC</option>
+              <option value="SENSITIVE" {% if p.sensitivity_level == 'SENSITIVE' %}selected{% endif %}>SENSITIVE</option>
+              <option value="HIGHLY_SENSITIVE" {% if p.sensitivity_level == 'HIGHLY_SENSITIVE' %}selected{% endif %}>HIGHLY_SENSITIVE</option>
+            </select>
+            {% elif p.sensitivity_level == 'HIGHLY_SENSITIVE' %}<span class="sens-hs">HIGHLY SENSITIVE</span>
+            {% elif p.sensitivity_level == 'SENSITIVE' %}<span class="sens-s">SENSITIVE</span>
+            {% else %}<span class="sens-p">PUBLIC</span>{% endif %}
+          </td>
+          <td>
+            {% if current_user.role == 'super_admin' %}
+            <input name="allowed_roles" form="policy-{{ p.policy_id }}" class="input-dark" value="{{ p.allowed_roles }}" style="min-width:220px; font-size:.72rem; padding:5px 8px">
+            {% elif p.allowed_roles %}
+              {% for role in p.allowed_roles.split(',') %}<span class="role-chip">{{ role.strip() }}</span>{% endfor %}
+            {% else %}<span style="color:var(--text3)">none</span>{% endif %}
+          </td>
+          <td>
+            {% if current_user.role == 'super_admin' %}
+            <input name="mask_for_roles" form="policy-{{ p.policy_id }}" class="input-dark" value="{{ p.mask_for_roles }}" style="min-width:170px; font-size:.72rem; padding:5px 8px">
+            {% elif p.mask_for_roles %}
+              {% for role in p.mask_for_roles.split(',') %}<span class="role-chip" style="background:rgba(245,158,11,.08); color:#fcd34d; border-color:rgba(245,158,11,.2)">{{ role.strip() }}</span>{% endfor %}
+            {% else %}<span style="color:var(--text3)">-</span>{% endif %}
+          </td>
+          <td>
+            {% if current_user.role == 'super_admin' %}
+            <input name="mask_pattern" form="policy-{{ p.policy_id }}" class="input-dark" value="{{ p.mask_pattern }}" style="min-width:140px; font-size:.72rem; padding:5px 8px">
+            {% elif p.mask_pattern and p.mask_pattern != 'none' %}<span class="mask-chip">{{ p.mask_pattern }}</span>
+            {% else %}<span style="color:var(--text3)">-</span>{% endif %}
+          </td>
+          {% if current_user.role == 'super_admin' %}
+          <td>
+            <button type="submit" form="policy-{{ p.policy_id }}" class="btn-cyan" style="font-size:.72rem; padding:5px 12px">
+              <i class="fas fa-floppy-disk me-1"></i>Save
+            </button>
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="{% if current_user.role == 'super_admin' %}7{% else %}6{% endif %}" style="text-align:center; color:var(--text3); padding:40px">
+            <i class="fas fa-inbox me-2"></i>No policies configured
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterTable(filter, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('#policyTable tbody tr').forEach(row => {
+    if (filter === 'all') { row.style.display = ''; return; }
+    row.style.display = (row.dataset.sens === filter || row.dataset.table === filter) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

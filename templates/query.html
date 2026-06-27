@@ -1,0 +1,273 @@
+{% extends 'base.html' %}
+{% block title %}Query Console — MediShield{% endblock %}
+{% block page_title %}Query Console{% endblock %}
+
+{% block head %}
+<style>
+  .console-wrap { display: grid; grid-template-columns: 420px 1fr; gap: 20px; height: calc(100vh - 120px); }
+  .query-panel, .result-panel { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Query editor */
+  .editor-header {
+    background: var(--card2, #101929); border: 1px solid var(--border);
+    border-bottom: none; border-radius: 10px 10px 0 0;
+    padding: 10px 16px; display: flex; align-items: center;
+    justify-content: space-between;
+  }
+  .editor-title { font-family: var(--mono); font-size: .72rem; color: var(--cyan); letter-spacing: 1px; }
+  .editor-dots { display: flex; gap: 5px; }
+  .editor-dots span { width: 10px; height: 10px; border-radius: 50%; }
+  .dot-r { background: #ef4444; } .dot-y { background: #f59e0b; } .dot-g { background: #22c55e; }
+
+  .query-textarea {
+    width: 100%; flex: 1; resize: none;
+    background: #07091566; border: 1px solid var(--border);
+    border-top: none; border-bottom: none;
+    color: #a5f3fc; font-family: var(--mono);
+    font-size: .85rem; line-height: 1.7;
+    padding: 16px 18px;
+    outline: none; min-height: 160px;
+  }
+  .query-textarea::placeholder { color: #334155; }
+
+  .editor-footer {
+    border: 1px solid var(--border); border-top: none;
+    border-radius: 0 0 10px 10px;
+    background: #07091566;
+    padding: 10px 16px; display: flex;
+    align-items: center; justify-content: space-between;
+  }
+  .run-btn {
+    background: var(--cyan); color: #000;
+    border: none; border-radius: 6px;
+    padding: 7px 20px; font-weight: 700;
+    font-size: .82rem; cursor: pointer;
+    display: flex; align-items: center; gap: 7px;
+    transition: all .15s;
+  }
+  .run-btn:hover { background: #08ccec; box-shadow: 0 0 16px rgba(6,182,212,.3); }
+  .query-hint { font-family: var(--mono); font-size: .65rem; color: var(--text3); }
+
+  /* Samples */
+  .samples-box {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px; margin-top: 12px;
+    flex-shrink: 0;
+  }
+  .samples-title { font-family: var(--mono); font-size: .65rem; color: var(--text3); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .sample-pill {
+    display: block; padding: 7px 10px; margin-bottom: 5px;
+    background: #080d1a; border: 1px solid var(--border2, #0f1e35);
+    border-radius: 6px; font-family: var(--mono);
+    font-size: .72rem; color: var(--text2);
+    cursor: pointer; transition: all .12s;
+    white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sample-pill:hover { border-color: var(--cyan); color: var(--cyan); background: var(--cyan-dim); }
+
+  /* Result panel */
+  .result-empty {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--card);
+  }
+  .result-empty i { font-size: 2.5rem; color: var(--text3); margin-bottom: 12px; }
+  .result-empty p { color: var(--text3); font-size: .82rem; text-align: center; }
+
+  /* Result card */
+  .result-card { flex: 1; border: 1px solid var(--border); border-radius: 10px; background: var(--card); display: flex; flex-direction: column; overflow: hidden; }
+  .result-header { padding: 12px 18px; border-bottom: 1px solid var(--border2, #0f1e35); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .result-status { display: flex; align-items: center; gap: 10px; }
+
+  .status-blocked { color: var(--red); }
+  .status-masked  { color: var(--amber); }
+  .status-allowed { color: var(--green); }
+
+  .result-body { flex: 1; overflow: auto; padding: 0; }
+
+  .block-msg {
+    padding: 20px 20px;
+    display: flex; gap: 14px; align-items: flex-start;
+  }
+  .block-icon { font-size: 1.4rem; flex-shrink: 0; margin-top: 2px; }
+  .block-title { font-weight: 700; margin-bottom: 5px; font-size: .9rem; }
+  .block-reason { font-size: .83rem; opacity: .8; line-height: 1.5; }
+  .block-tag {
+    display: inline-block; margin-top: 8px;
+    font-family: var(--mono); font-size: .68rem;
+    padding: 3px 8px; border-radius: 4px;
+    background: rgba(239,68,68,.15); color: #f87171;
+    border: 1px solid rgba(239,68,68,.25);
+  }
+
+  .mask-notice {
+    padding: 10px 18px; font-size: .78rem;
+    border-bottom: 1px solid var(--border2, #0f1e35);
+    background: rgba(245,158,11,.05);
+    display: flex; align-items: center; gap: 8px;
+    color: var(--amber); flex-shrink: 0;
+  }
+  .masked-cell { color: var(--amber) !important; font-style: italic; }
+
+  .behavior-notice {
+    padding: 10px 18px; font-size: .78rem;
+    border-top: 1px solid var(--border2, #0f1e35);
+    background: rgba(245,158,11,.05);
+    color: var(--amber); flex-shrink: 0;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<form method="POST" style="height:100%">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<div class="console-wrap">
+
+  <!-- ── LEFT: Query Input ────────────────────── -->
+  <div class="query-panel">
+    <div class="editor-header">
+      <span class="editor-title">// sql_query.sql</span>
+      <div class="editor-dots">
+        <span class="dot-r"></span><span class="dot-y"></span><span class="dot-g"></span>
+      </div>
+    </div>
+    <textarea name="query" class="query-textarea"
+      placeholder="-- Enter SQL query here
+SELECT full_name, ssn FROM patients WHERE id = 1;">{{ result.submitted_query if result }}</textarea>
+    <div class="editor-footer">
+      <span class="query-hint">Ctrl+Enter to run</span>
+      <div style="display:flex; gap:8px">
+        <button type="button" id="clearBtn" class="run-btn" style="background:transparent; border:1px solid var(--border); color:var(--text2)">
+          <i class="fas fa-eraser" style="font-size:.7rem"></i> Clear
+        </button>
+        <button type="submit" id="runBtn" class="run-btn">
+          <i class="fas fa-play" style="font-size:.7rem"></i> Execute
+        </button>
+      </div>
+    </div>
+
+    {% if sample_queries %}
+    <div class="samples-box">
+      <div class="samples-title">// Sample queries</div>
+      {% for q in sample_queries %}
+      <div class="sample-pill" onclick="document.querySelector('.query-textarea').value=this.dataset.q" data-q="{{ q }}">{{ q }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ── RIGHT: Result ─────────────────────────── -->
+  <div class="result-panel">
+    {% if not result %}
+    <div class="result-empty">
+      <i class="fas fa-shield-halved"></i>
+      <p>DLP Engine ready.<br>Every query is inspected before execution.</p>
+    </div>
+
+    {% elif result.action == 'BLOCKED' %}
+    <div class="result-card">
+      <div class="result-header">
+        <div class="result-status status-blocked">
+          <i class="fas fa-ban"></i>
+          <span style="font-weight:700; font-size:.88rem">BLOCKED</span>
+        </div>
+      </div>
+      <div class="result-body">
+        <div class="block-msg">
+          <i class="fas fa-shield-halved block-icon" style="color:var(--red)"></i>
+          <div>
+            <div class="block-title" style="color:var(--red)">Query Blocked by DLP Engine</div>
+            <div class="block-reason" style="color:var(--text2)">{{ result.reason }}</div>
+            {% if result.attack_type %}
+            <span class="block-tag">{{ result.attack_type }}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% else %}
+    <div class="result-card">
+      <div class="result-header">
+        <div class="result-status {% if result.action == 'MASKED' %}status-masked{% else %}status-allowed{% endif %}">
+          <i class="fas {% if result.action == 'MASKED' %}fa-eye-slash{% else %}fa-circle-check{% endif %}"></i>
+          <span style="font-weight:700; font-size:.88rem">{{ result.action }}</span>
+          {% if result.action == 'MASKED' %}
+          <span style="font-size:.75rem; color:var(--text2)">— {{ result.masked_columns | join(', ') }} masked</span>
+          {% endif %}
+        </div>
+        <span style="font-family:var(--mono); font-size:.72rem; color:var(--text3)">{{ result.row_count }} row(s)</span>
+      </div>
+
+      {% if result.action == 'MASKED' %}
+      <div class="mask-notice">
+        <i class="fas fa-eye-slash"></i>
+        Sensitive columns masked:
+        {% for col in result.masked_columns %}<code style="font-size:.72rem; background:rgba(245,158,11,.1); padding:1px 5px; border-radius:3px; margin-left:4px">{{ col }}</code>{% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="result-body">
+        {% if result.data %}
+        <table class="dlp-table">
+          <thead>
+            <tr>
+              {% for col in result.columns %}
+              <th>{{ col }}{% if result.action == 'MASKED' and col in result.masked_columns %} <i class="fas fa-mask" style="color:var(--amber); font-size:.6rem"></i>{% endif %}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in result.data %}
+            <tr>
+              {% for col in result.columns %}
+              <td class="{% if result.action == 'MASKED' and col in result.masked_columns %}masked-cell{% endif %}">
+                {{ row[col] if row[col] is not none else '—' }}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div style="padding:24px; color:var(--text3); font-size:.83rem; text-align:center">
+          <i class="fas fa-check me-2" style="color:var(--green)"></i>Query executed. No rows returned.
+        </div>
+        {% endif %}
+      </div>
+
+      {% if result.behavior_alerts %}
+      <div class="behavior-notice">
+        <i class="fas fa-user-shield me-2"></i>
+        {% for a in result.behavior_alerts %}{{ a }}{% if not loop.last %} · {% endif %}{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.target.closest('form')?.submit();
+    }
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    document.querySelector('.query-textarea').value = '';
+  });
+
+  document.querySelector('form').addEventListener('submit', () => {
+    const btn = document.getElementById('runBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:.7rem"></i> Running...';
+  });
+</script>
+{% endblock %}

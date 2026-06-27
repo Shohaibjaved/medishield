@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediShield DLP — Sign In</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #050810; --card: #0c1425; --border: #1a2a45;
+      --cyan: #06b6d4; --text: #e2e8f0; --text2: #94a3b8; --text3: #334155;
+      --font: 'DM Sans', sans-serif; --mono: 'JetBrains Mono', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      position: relative; overflow: hidden;
+    }
+
+    /* Grid background */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(6,182,212,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6,182,212,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    /* Glow orbs */
+    .orb {
+      position: fixed; border-radius: 50%;
+      filter: blur(80px); pointer-events: none;
+    }
+    .orb1 { width: 400px; height: 400px; background: rgba(6,182,212,.06); top: -100px; right: -100px; }
+    .orb2 { width: 300px; height: 300px; background: rgba(168,85,247,.04); bottom: -80px; left: -80px; }
+
+    .login-wrap {
+      width: 100%; max-width: 420px;
+      padding: 20px; position: relative; z-index: 1;
+    }
+
+    /* Brand header */
+    .login-brand {
+      text-align: center; margin-bottom: 32px;
+    }
+    .brand-shield {
+      width: 56px; height: 56px;
+      background: linear-gradient(135deg, #0e2a3f, #0c1e30);
+      border: 1px solid rgba(6,182,212,.3);
+      border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+      box-shadow: 0 0 30px rgba(6,182,212,.15);
+    }
+    .brand-shield i { color: var(--cyan); font-size: 1.4rem; }
+    .brand-title { font-size: 1.4rem; font-weight: 700; color: var(--text); }
+    .brand-title span { color: var(--cyan); }
+    .brand-sub { color: var(--text2); font-size: .82rem; margin-top: 4px; }
+
+    /* Card */
+    .login-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5), 0 0 40px rgba(6,182,212,.04);
+    }
+
+    .form-label {
+      font-size: .75rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: .8px;
+      color: var(--text2); display: block; margin-bottom: 6px;
+    }
+    .input-wrap { position: relative; margin-bottom: 18px; }
+    .input-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      color: var(--text3); font-size: .8rem;
+    }
+    .login-input {
+      width: 100%; background: #080d1a;
+      border: 1px solid #1a2a45; color: var(--text);
+      border-radius: 8px; padding: 10px 12px 10px 36px;
+      font-family: var(--font); font-size: .88rem;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .login-input:focus {
+      outline: none; border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(6,182,212,.1);
+    }
+    .login-input::placeholder { color: var(--text3); }
+
+    .btn-login {
+      width: 100%; padding: 11px;
+      background: var(--cyan); color: #000;
+      border: none; border-radius: 8px;
+      font-family: var(--font); font-size: .88rem;
+      font-weight: 700; cursor: pointer;
+      transition: all .15s; letter-spacing: .3px;
+    }
+    .btn-login:hover {
+      background: #08ccec;
+      box-shadow: 0 0 20px rgba(6,182,212,.35);
+    }
+
+    /* Alert */
+    .login-alert {
+      background: rgba(239,68,68,.1);
+      border: 1px solid rgba(239,68,68,.25);
+      color: #fca5a5; border-radius: 8px;
+      padding: 10px 14px; font-size: .82rem;
+      margin-bottom: 18px; display: flex;
+      align-items: center; gap: 8px;
+    }
+
+    /* Credentials hint */
+    .creds-box {
+      margin-top: 20px;
+      background: #080d1a;
+      border: 1px solid #1a2a45;
+      border-radius: 8px; padding: 14px 16px;
+    }
+    .creds-title {
+      font-family: var(--mono); font-size: .68rem;
+      color: var(--cyan); letter-spacing: 1px;
+      text-transform: uppercase; margin-bottom: 8px;
+    }
+    .cred-row {
+      display: flex; justify-content: space-between;
+      align-items: center; padding: 4px 0;
+      border-bottom: 1px solid #0f1e35;
+      font-size: .78rem;
+    }
+    .cred-row:last-child { border-bottom: none; }
+    .cred-user { font-family: var(--mono); color: var(--text); }
+    .cred-role { color: var(--text3); font-size: .72rem; }
+
+    /* Status bar */
+    .status-bar {
+      display: flex; align-items: center; justify-content: center;
+      gap: 6px; margin-top: 20px;
+      font-family: var(--mono); font-size: .65rem; color: var(--text3);
+    }
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); animation: pulse-s 2s infinite; }
+    @keyframes pulse-s { 0%,100%{opacity:1} 50%{opacity:.3} }
+  </style>
+</head>
+<body>
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <div class="login-wrap">
+    <div class="login-brand">
+      <div class="brand-shield"><i class="fas fa-shield-halved"></i></div>
+      <div class="brand-title">Medi<span>Shield</span></div>
+      <div class="brand-sub">Data Loss Prevention System — CS3723</div>
+    </div>
+
+    <div class="login-card">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+        <div class="login-alert"><i class="fas fa-circle-exclamation"></i>{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="POST" action="{{ url_for('auth.login') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label class="form-label">Username</label>
+        <div class="input-wrap">
+          <i class="input-icon fas fa-user"></i>
+          <input type="text" name="username" class="login-input"
+                 placeholder="Enter username" required autofocus>
+        </div>
+
+        <label class="form-label">Password</label>
+        <div class="input-wrap">
+          <i class="input-icon fas fa-lock"></i>
+          <input type="password" name="password" class="login-input"
+                 placeholder="Enter password" required>
+        </div>
+
+        <button type="submit" class="btn-login">
+          <i class="fas fa-right-to-bracket me-2"></i>Authenticate
+        </button>
+      </form>
+
+      <div class="creds-box">
+        <div class="creds-title">// Test Accounts — password: Password123</div>
+        <div class="cred-row"><span class="cred-user">dr.ahmad</span><span class="cred-role">Doctor · Cardiology</span></div>
+        <div class="cred-row"><span class="cred-user">nurse.aisha</span><span class="cred-role">Nurse</span></div>
+        <div class="cred-row"><span class="cred-user">receptionist.bilal</span><span class="cred-role">Receptionist</span></div>
+        <div class="cred-row"><span class="cred-user">analyst.zara</span><span class="cred-role">Analyst</span></div>
+        <div class="cred-row"><span class="cred-user">admin.tariq</span><span class="cred-role">Admin</span></div>
+        <div class="cred-row"><span class="cred-user">superadmin</span><span class="cred-role">Super Admin</span></div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-dot"></div> SYSTEM ONLINE · DLP ENGINE ACTIVE
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Secrets / environment
+.env
+*.env
+!.env.example
+
+# Python
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Databases / dumps
+*.db
+*.sqlite3
+
+# Logs
+*.log
+
+# GSD / planning artifacts
+.planning/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

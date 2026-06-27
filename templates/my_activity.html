@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}My Activity — MediShield{% endblock %}
+{% block page_title %}My Activity{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <i class="fas fa-clock-rotate-left"></i>
+    <span>Your last {{ logs|length }} quer{{ 'y' if logs|length == 1 else 'ies' }}</span>
+  </div>
+  <div class="table-scroll">
+    <table class="dlp-table">
+      <thead>
+        <tr>
+          <th>Timestamp</th>
+          <th>Action</th>
+          <th>Attack Type</th>
+          <th>Query</th>
+          <th>Rows</th>
+          <th>Masked Columns</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td style="font-family:var(--mono); font-size:.72rem; white-space:nowrap; color:var(--text3)">
+            {{ log.timestamp.strftime('%d/%m/%Y %H:%M:%S') if log.timestamp else '—' }}
+          </td>
+          <td>
+            {% if log.action == 'BLOCKED' %}
+              <span class="badge badge-blocked" style="font-family:var(--mono); padding:3px 8px; border-radius:4px">BLOCKED</span>
+            {% elif log.action == 'MASKED' %}
+              <span class="badge badge-masked"  style="font-family:var(--mono); padding:3px 8px; border-radius:4px">MASKED</span>
+            {% else %}
+              <span class="badge badge-allowed" style="font-family:var(--mono); padding:3px 8px; border-radius:4px">ALLOWED</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if log.attack_type %}
+            <span style="font-family:var(--mono); font-size:.68rem; background:rgba(239,68,68,.1); color:#f87171; padding:2px 7px; border-radius:4px; white-space:nowrap">
+              {{ log.attack_type.replace('_',' ') }}
+            </span>
+            {% else %}<span style="color:var(--text3)">—</span>{% endif %}
+          </td>
+          <td style="max-width:280px">
+            {% if log.raw_query %}
+            <code style="font-size:.72rem; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:280px" title="{{ log.raw_query }}">
+              {{ log.raw_query | truncate(60, True, '…') }}
+            </code>
+            {% else %}—{% endif %}
+          </td>
+          <td style="font-family:var(--mono); font-size:.78rem; text-align:center; color:var(--text)">
+            {{ log.rows_returned or 0 }}
+          </td>
+          <td style="font-size:.75rem; color:var(--text3)">
+            {{ log.masked_columns or '—' }}
+          </td>
+          <td style="font-size:.75rem; color:var(--text3); max-width:180px">
+            {% if log.block_reason %}{{ log.block_reason | truncate(45, True, '…') }}{% else %}—{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center; color:var(--text3); padding:40px">
+            <i class="fas fa-inbox me-2"></i>No activity yet
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

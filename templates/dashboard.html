@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — MediShield{% endblock %}
+{% block page_title %}Security Dashboard{% endblock %}
+
+{% block head %}
+<style>
+  .stats-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; margin-bottom: 24px; }
+  @media(max-width:1200px) { .stats-grid { grid-template-columns: repeat(3, 1fr); } }
+  @media(max-width:768px)  { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+
+  .charts-grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; margin-bottom: 24px; }
+  @media(max-width:1100px) { .charts-grid { grid-template-columns: 1fr; } }
+
+  .bottom-grid { display: grid; grid-template-columns: 1fr 380px; gap: 16px; }
+  @media(max-width:1100px) { .bottom-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Stat Cards ───────────────────────────────────── -->
+<div class="stats-grid">
+  <div class="stat-card stat-cyan">
+    <div class="stat-number">{{ stats.total or 0 }}</div>
+    <div class="stat-label">Total Queries</div>
+    <i class="fas fa-database stat-icon"></i>
+  </div>
+  <div class="stat-card stat-green">
+    <div class="stat-number">{{ stats.allowed or 0 }}</div>
+    <div class="stat-label">Allowed</div>
+    <i class="fas fa-circle-check stat-icon" style="color:var(--green)"></i>
+  </div>
+  <div class="stat-card stat-red">
+    <div class="stat-number">{{ stats.blocked or 0 }}</div>
+    <div class="stat-label">Blocked</div>
+    <i class="fas fa-ban stat-icon" style="color:var(--red)"></i>
+  </div>
+  <div class="stat-card stat-amber">
+    <div class="stat-number">{{ stats.masked or 0 }}</div>
+    <div class="stat-label">Masked</div>
+    <i class="fas fa-eye-slash stat-icon" style="color:var(--amber)"></i>
+  </div>
+  <div class="stat-card stat-purple">
+    <div class="stat-number">{{ stats.open_alerts or 0 }}</div>
+    <div class="stat-label">Open Alerts</div>
+    <i class="fas fa-bell stat-icon" style="color:var(--purple)"></i>
+  </div>
+  <div class="stat-card stat-cyan">
+    <div class="stat-number">{{ stats.active_users or 0 }}</div>
+    <div class="stat-label">Active Users</div>
+    <i class="fas fa-users stat-icon"></i>
+  </div>
+</div>
+
+<!-- ── Charts ──────────────────────────────────────── -->
+<div class="charts-grid">
+  <div class="card">
+    <div class="card-header"><i class="fas fa-chart-line"></i> Query Activity — Last 7 Days</div>
+    <div class="card-body" style="padding:16px 20px">
+      <canvas id="activityChart" height="80"></canvas>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><i class="fas fa-chart-pie"></i> Attack Types</div>
+    <div class="card-body" style="padding:16px; display:flex; align-items:center; justify-content:center;">
+      <canvas id="attackChart" style="max-height:200px"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ── Bottom: Alerts + Users ──────────────────────── -->
+<div class="bottom-grid">
+  <div class="card">
+    <div class="card-header" style="justify-content:space-between">
+      <span><i class="fas fa-triangle-exclamation" style="color:var(--amber)"></i> Recent Alerts</span>
+      <a href="{{ url_for('admin.alerts_page') }}" class="btn-outline-cyan text-decoration-none" style="font-size:.72rem; padding:4px 10px">View All</a>
+    </div>
+    <div class="table-scroll">
+      <table class="dlp-table">
+        <thead><tr><th>Time</th><th>User</th><th>Type</th><th>Severity</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for alert in alerts %}
+          <tr>
+            <td style="color:var(--text3); font-family:var(--mono); font-size:.72rem">
+              {{ alert.timestamp.strftime('%H:%M %d/%m') if alert.timestamp else '—' }}
+            </td>
+            <td><code>{{ alert.username or '—' }}</code></td>
+            <td style="color:var(--text); font-size:.78rem">{{ alert.alert_type.replace('_',' ') }}</td>
+            <td><span class="badge sev-{{ alert.severity.lower() }}" style="font-size:.68rem; padding:3px 7px; border-radius:4px">{{ alert.severity }}</span></td>
+            <td>
+              {% if alert.is_resolved %}
+              <span style="color:var(--green); font-size:.72rem"><i class="fas fa-check me-1"></i>Resolved</span>
+              {% else %}
+              <span style="color:var(--red); font-size:.72rem; font-weight:600">Open</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align:center; color:var(--text3); padding:24px">No alerts yet</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header" style="justify-content:space-between">
+      <span><i class="fas fa-user-shield" style="color:var(--red)"></i> User Risk Scores</span>
+      <a href="{{ url_for('admin.users_page') }}" class="btn-outline-cyan text-decoration-none" style="font-size:.72rem; padding:4px 10px">Manage</a>
+    </div>
+    <div class="table-scroll">
+      <table class="dlp-table">
+        <thead><tr><th>User</th><th>Role</th><th>Score</th><th>Status</th></tr></thead>
+        <tbody>
+          {% for u in users %}
+          {% set s = u.risk_score %}
+          <tr>
+            <td><code>{{ u.username }}</code></td>
+            <td><span class="role-badge role-{{ u.role }}" style="font-size:.62rem; padding:2px 6px">{{ u.role }}</span></td>
+            <td style="font-family:var(--mono); font-weight:700; color:var(--text)">{{ s }}</td>
+            <td>
+              {% if s >= 91 %}<span class="risk-suspended">SUSPENDED</span>
+              {% elif s >= 61 %}<span class="risk-restricted">RESTRICTED</span>
+              {% elif s >= 31 %}<span class="risk-watchlist">WATCHLIST</span>
+              {% else %}<span class="risk-normal">NORMAL</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+Chart.defaults.color = '#475569';
+Chart.defaults.borderColor = '#1a2a45';
+Chart.defaults.font.family = "'JetBrains Mono', monospace";
+Chart.defaults.font.size = 11;
+
+const daily = {{ chart_data.daily | tojson }};
+new Chart(document.getElementById('activityChart'), {
+  type: 'bar',
+  data: {
+    labels: daily.map(d => String(d.day)),
+    datasets: [
+      { label:'Allowed', data: daily.map(d=>d.allowed||0), backgroundColor:'rgba(34,197,94,.5)',  borderColor:'#22c55e', borderWidth:1 },
+      { label:'Blocked', data: daily.map(d=>d.blocked||0), backgroundColor:'rgba(239,68,68,.5)',  borderColor:'#ef4444', borderWidth:1 },
+      { label:'Masked',  data: daily.map(d=>d.masked||0),  backgroundColor:'rgba(245,158,11,.4)', borderColor:'#f59e0b', borderWidth:1 },
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { labels: { color:'#94a3b8', padding:12 } } },
+    scales: {
+      x: { stacked:true, grid:{ color:'rgba(26,42,69,.5)' }, ticks:{ color:'#475569' } },
+      y: { stacked:true, grid:{ color:'rgba(26,42,69,.5)' }, ticks:{ color:'#475569' } }
+    }
+  }
+});
+
+const atData = {{ chart_data.attack_types | tojson }};
+if (atData.length) {
+  new Chart(document.getElementById('attackChart'), {
+    type: 'doughnut',
+    data: {
+      labels: atData.map(a => (a.attack_type||'Unknown').replace(/_/g,' ')),
+      datasets:[{
+        data: atData.map(a=>a.cnt),
+        backgroundColor:['rgba(239,68,68,.7)','rgba(245,158,11,.7)','rgba(6,182,212,.7)','rgba(34,197,94,.7)','rgba(168,85,247,.7)'],
+        borderColor: '#0c1425', borderWidth: 2
+      }]
+    },
+    options: {
+      responsive:true, cutout:'65%',
+      plugins:{ legend:{ position:'bottom', labels:{ color:'#94a3b8', padding:10, font:{size:10} } } }
+    }
+  });
+} else {
+  document.getElementById('attackChart').parentElement.innerHTML =
+    '<p style="color:#334155; font-size:.78rem; text-align:center">No attack data yet</p>';
+}
+</script>
+{% endblock %}
