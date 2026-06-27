@@ -1,4 +1,4 @@
-# Healthcare DLP — Data Loss Prevention System
+# MediShield — Healthcare Data Loss Prevention System
 
 A **Data Loss Prevention (DLP)** web application for a healthcare database, built with
 **Flask** and **MySQL**. It sits between users and a sensitive patient database,
